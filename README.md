@@ -1,5 +1,141 @@
 # Open Delay
 
-A free GPL delay plugin (VST3, CLAP and Audio Unit). The plugin arrives in the first pull request.
+A delay in VST3 and CLAP formats (plus Audio Unit on macOS), written in Rust with
+[nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui: echoes in ms or locked to your
+song's tempo, in stereo, ping-pong or with separate left and right times, with filters and tape
+character in the feedback loop, ducking, and a display that draws every echo.
+
+<img src="docs/screenshots/plugin.png" alt="Open Delay in Ping-pong mode synced to a dotted eighth: the echoes drawn as bars alternating above (left) and below (right) a centre line, fading with each repeat, with outlines showing how far ducking pushes them down; input, output and duck meters with a dry/wet bar; and the time, feedback, tape and output knobs" width="760">
+
+- **Time** from 1 ms to 4 s, or **synced** to the host's tempo from 1 bar to 1/32 (straight,
+  dotted or triplet).
+- **Three modes**: **Stereo** (each side echoes itself), **Ping-pong** (echoes bounce left,
+  right, left) and **Dual** (separate left and right times or notes).
+- **Feedback** up to 95%, through a **low cut** and a **high cut** in the loop, so each repeat
+  gets thinner and darker than the last.
+- **Tape**: **Wow** (wow and flutter that bend the echoes' pitch, more with each repeat) and
+  **Drive** (soft saturation in the loop that rounds off loud repeats). Both are off at 0.
+- **Duck**: pushes the echoes down while you play and lets them back up in the gaps.
+- **Width** of the echoes from mono to twice as wide, **Mix** (the dry stays at full level up
+  to 50%, the echoes are at full level from 50%; at 0% the dry signal comes through bit for
+  bit) and **Output** gain.
+- Changing the time **crossfades** to the new one in 60 ms: no zipper noise, no pitch swoop.
+- The **echoes of one hit** drawn as they'll sound, left above and right below, with how far
+  ducking pushes them down, plus **input, output and ducking meters**.
+- Mono or stereo, with no latency. Drag the corner to resize the window. Drag a knob up or down
+  to turn it, hold Shift for fine steps, and double-click to reset it. Values can be typed in
+  the host, such as `375 ms` or `1.2 s`.
+
+## How it works
+
+Each channel has its own delay line, read with 4-point Hermite interpolation. Each echo goes
+through the low cut, the high cut and the tape saturation, and that result is both what you
+hear and what's fed back: in Stereo and Dual each line feeds itself, in Ping-pong the mono input
+goes into the left line and each line feeds the other. Wow and flutter move the read point.
+When the time changes, a second read fades in at the new time while the old fades out. The
+echoes are then ducked by an envelope follower on the input, widened or narrowed, and mixed
+with the untouched dry signal. [`src/line.rs`](src/line.rs), [`src/tape.rs`](src/tape.rs) and
+[`src/sync.rs`](src/sync.rs) are the building blocks, each with its own tests;
+[`src/echo.rs`](src/echo.rs) wires them together. Nothing is allocated on the audio thread.
+
+Decisions behind the design, and the alternatives that were turned down, are recorded in
+[`docs/adr/`](docs/adr). Check there before changing how something works. An ADR marked
+`proposed` isn't built on `main` yet.
+
+## Building
+
+```sh
+cargo xtask bundle delay --release
+```
+
+This writes `target/bundled/OpenDelay.vst3` and `OpenDelay.clap`. On Windows, copy them to
+`C:\Program Files\Common Files\VST3` and `C:\Program Files\Common Files\CLAP`, or use the
+installer below.
+
+Every push to `main` and every pull request is built for Windows, Linux and macOS (universal:
+Apple Silicon and Intel) by `.github/workflows/build.yml`. The bundles are attached to each run
+as artifacts. A pull request that only changes the website or documentation (`site/`, `docs/`,
+`.claude/`, `.github/workflows/pages.yml` or any `.md` file) skips the build steps, so its
+required checks pass at once.
+
+The macOS build also has `OpenDelay.component`, an Audio Unit for Logic, GarageBand and other
+hosts that only load Audio Units. It's the CLAP wrapped with
+[clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
+on its own. To build it on a Mac, run `./au/build.sh` after
+`cargo xtask bundle-universal delay --release`. CI checks it with Apple's `auval`.
+
+The macOS builds aren't signed, so macOS blocks them at first. After copying them to
+`~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/CLAP` and
+`~/Library/Audio/Plug-Ins/Components`, clear the quarantine flag with
+`xattr -dr com.apple.quarantine` on each bundle.
+
+There's also a standalone app:
+
+```sh
+cargo run --release --bin delay-standalone -- --input-device ""
+```
+
+An empty `--input-device` lists the available inputs. Pass one of the names to process it. If
+WASAPI complains about the buffer size, pass `--sample-rate` and `--period-size` to match the
+interface, such as `--sample-rate 44100 --period-size 1024`. The standalone has no transport,
+so synced times are measured at 120 BPM.
+
+### Installing on Windows with the wizard
+
+Download `open-delay-<version>-windows-setup.exe` from the
+[latest release](https://github.com/hamelatoire-plugins/open-delay/releases/latest) and run
+it. It asks for administrator rights, then has a checkbox for each format: VST3 goes to
+`C:\Program Files\Common Files\VST3` and CLAP to `C:\Program Files\Common Files\CLAP`. Run it
+again to update. The installer isn't signed, so SmartScreen may warn about it. Choose
+"More info", then "Run anyway".
+
+To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6,
+bundle the plugin, then run `installer/windows/build.ps1`:
+
+```powershell
+cargo xtask bundle delay --release
+./installer/windows/build.ps1
+```
+
+It writes the installer to `target/installer/`.
+
+## Tests
+
+```sh
+cargo test --lib
+```
+
+The tests check that mix 0 passes the input through bit for bit (negative zero, denormals, NaN
+and loud peaks included) in every mode, that the dry signal is never delayed, the mix law, that
+each mode's impulse response lands exactly where and as loud as the editor draws it, that
+ping-pong alternates sides, that a synced time lands on the sample, that time changes crossfade
+without clicks and end on the new time, Dual's separate times and mono, that the loop's filters
+darken each repeat, that ducking pushes the echoes down and lets them back up, that width 0
+makes the echoes mono, that nothing produces NaNs or denormals at extreme settings, that it
+stays bounded and decays at maximum feedback with full drive and wow, the wow's range and pitch
+bend, the saturation's unity gain when off and that it never adds gain, the note lengths, the
+Hermite interpolation and filters, and that processing never allocates.
+
+## Releases
+
+To publish a [release](https://github.com/hamelatoire-plugins/open-delay/releases), add a
+label to the pull request before merging it:
+
+| Label           | Example         |
+| --------------- | --------------- |
+| `release:patch` | 0.1.4 → 0.1.5   |
+| `release:minor` | 0.1.4 → 0.2.0   |
+| `release:major` | 0.1.4 → 1.0.0   |
+
+A merge without one of these labels publishes nothing. The release has the VST3 and CLAP
+bundles for Windows, Linux and macOS attached, the Audio Unit in the macOS zip, and the Windows
+installer. To publish a specific version, push a tag such as `v0.2.0`. See
+[ADR 0010](docs/adr/0010-release-label-on-the-pull-request.md).
+
+After a release, run `/update-website` in Claude Code. The skill in
+`.claude/skills/update-website/` compares the site in `site/` with what the release contains,
+then opens a pull request for whatever is out of date.
+
+## Licence
 
 GPL-3.0-or-later; see `COPYING`.

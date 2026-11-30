@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Delay: a free delay plugin</title>
+  <meta name="description" content="A free, open-source delay plugin: free or tempo-synced times, stereo, ping-pong and dual modes, filters and tape wow, flutter and saturation in the feedback loop, ducking and width, in VST3 and CLAP formats for Windows, macOS and Linux, and as an Audio Unit on macOS.">
+  <meta property="og:title" content="Open Delay">
+  <meta property="og:description" content="A free, open-source delay plugin: free or tempo-synced times, stereo, ping-pong and dual modes, filters and tape wow, flutter and saturation in the feedback loop, ducking and width, in VST3 and CLAP formats for Windows, macOS and Linux, and as an Audio Unit on macOS.">
+  <meta property="og:image" content="screenshots/plugin.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Delay</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/hamelatoire-plugins/open-delay">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>Open Delay</h1>
+        <p class="lede">A free delay plugin for your DAW. Echoes in time with the song, bouncing
+          between the speakers or set apart on each side, darker and wobblier with every repeat
+          if you like, ducking out of the way while you play, and drawn as you&rsquo;ll hear them.</p>
+        <ul class="tags">
+          <li>VST3</li>
+          <li>CLAP</li>
+          <li>Audio Unit</li>
+          <li>Windows</li>
+          <li>macOS</li>
+          <li>Linux</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button primary" href="#download">Download</a>
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-delay">Source on GitHub</a>
+        </div>
+      </div>
+      <figure class="shot">
+        <img src="screenshots/plugin.png" width="1504" height="977"
+             alt="Open Delay in Ping-pong mode synced to a dotted eighth: the echoes as bars alternating above (left) and below (right) a centre line, fading with each repeat, input, output and duck meters, and the knobs">
+        <figcaption>Ping-pong at a dotted eighth, with tape and ducking</figcaption>
+      </figure>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does</h2>
+        <p class="sub">A versatile delay, done carefully.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>In time with the song</h3>
+            <p>From 1&nbsp;ms to 4&nbsp;s, or synced from a bar to 1/32, straight, dotted or triplet, at the host&rsquo;s tempo.</p>
+          </div>
+          <div class="card">
+            <h3>Stereo, ping-pong, dual</h3>
+            <p>Echo each side as it is, bounce the echoes left and right, or give each side its own time.</p>
+          </div>
+          <div class="card">
+            <h3>Filters in the loop</h3>
+            <p>A low cut and a high cut that every repeat goes through again, so the tail gets thinner and darker as it fades.</p>
+          </div>
+          <div class="card">
+            <h3>Tape character</h3>
+            <p>Wow and flutter that bend the echoes&rsquo; pitch, and saturation that rounds off loud repeats. Both off until you want them.</p>
+          </div>
+          <div class="card">
+            <h3>Ducking</h3>
+            <p>The echoes step back while you play and come up in the gaps, so long delays don&rsquo;t blur a busy part.</p>
+          </div>
+          <div class="card">
+            <h3>Smooth time changes</h3>
+            <p>Change the time while it plays: the echoes crossfade to the new time with no zipper noise or pitch swoop.</p>
+          </div>
+          <div class="card">
+            <h3>See every echo</h3>
+            <p>Each echo of one hit drawn where and how loud it will sound, left above and right below, with the ducking live.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>No latency, bit-transparent when dry. Licensed GPL-3.0-or-later: read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">All three formats run the same delay.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+          <div class="card">
+            <h3>Audio Unit</h3>
+            <p>For Logic Pro and GarageBand on macOS, which only load Audio Units.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="download">
+      <div class="wrap">
+        <h2>Download</h2>
+        <p class="sub">Every download comes from the
+          <a href="https://github.com/hamelatoire-plugins/open-delay/releases/latest">latest release on GitHub</a>.</p>
+
+        <!--
+          Each link with data-asset points at releases/latest/download/<asset>, so it works with
+          no script. download.js checks the latest release: if there isn't one, the links fall
+          back to the releases page; if there is, links to files it doesn't have are hidden, and
+          links with data-asset-pattern (file names that carry the version) are filled in.
+          A link with data-fallback stays, pointing at the latest release page, when the file
+          isn't found.
+        -->
+        <div class="grid">
+          <div class="card platform">
+            <h3>Windows <small>64-bit</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-windows-setup\.exe$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-delay/releases/latest">
+                  <strong>Installer</strong><span>Installs the VST3 and CLAP plugins</span></a>
+              </li>
+              <li>
+                <a data-asset="open-delay-plugins-windows.zip"
+                   href="https://github.com/hamelatoire-plugins/open-delay/releases/latest/download/open-delay-plugins-windows.zip">
+                  <strong>VST3 and CLAP</strong><span>open-delay-plugins-windows.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>macOS <small>Apple Silicon and Intel</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset="open-delay-plugins-macos-universal.zip"
+                   href="https://github.com/hamelatoire-plugins/open-delay/releases/latest/download/open-delay-plugins-macos-universal.zip">
+                  <strong>VST3, CLAP and Audio Unit</strong><span>open-delay-plugins-macos-universal.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>Linux <small>x86-64</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset="open-delay-plugins-linux.zip"
+                   href="https://github.com/hamelatoire-plugins/open-delay/releases/latest/download/open-delay-plugins-linux.zip">
+                  <strong>VST3 and CLAP</strong><span>open-delay-plugins-linux.zip</span></a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="release-note" id="release-note">Can't find your file? See
+          <a href="https://github.com/hamelatoire-plugins/open-delay/releases">all releases</a>.</p>
+
+        <div class="install">
+          <h3>Installing the plugins</h3>
+          <p>On Windows, the installer puts the plugins in the right folders for you. Otherwise,
+            unzip and copy the <code>.vst3</code> and <code>.clap</code> bundles into your plugin
+            folders, then rescan plugins in your DAW. On macOS, the Audio Unit
+            (<code>.component</code>) goes in <code>~/Library/Audio/Plug-Ins/Components</code>.</p>
+          <table>
+            <thead>
+              <tr><th>System</th><th>VST3</th><th>CLAP</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Windows</td><td><code>C:\Program Files\Common Files\VST3</code></td><td><code>C:\Program Files\Common Files\CLAP</code></td></tr>
+              <tr><td>macOS</td><td><code>~/Library/Audio/Plug-Ins/VST3</code></td><td><code>~/Library/Audio/Plug-Ins/CLAP</code></td></tr>
+              <tr><td>Linux</td><td><code>~/.vst3</code></td><td><code>~/.clap</code></td></tr>
+            </tbody>
+          </table>
+          <p>The macOS builds aren't signed, so macOS blocks them at first. After copying them,
+            clear the quarantine flag with <code>xattr -dr com.apple.quarantine</code> on each
+            bundle.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Delay is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-delay/blob/main/COPYING">GPL-3.0-or-later</a>.
+      Source, issues and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-delay">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+
+  <script src="download.js" defer></script>
+</body>
+</html>
