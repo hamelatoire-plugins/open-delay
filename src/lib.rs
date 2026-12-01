@@ -92,6 +92,10 @@ impl ModeParam {
 
 #[derive(Params)]
 pub struct DelayParams {
+    /// Whether the editor shows every control or only the main ones (ADR 0013). Saved with
+    /// the session but not a parameter: it changes nothing in the sound.
+    #[persist = "advanced_view"]
+    pub advanced_view: Arc<AtomicBool>,
     #[id = "mode"]
     pub mode: EnumParam<ModeParam>,
     /// Lock the delay times to the host's tempo instead of ms.
@@ -192,6 +196,7 @@ fn time(name: &str, default: f32) -> FloatParam {
 impl Default for DelayParams {
     fn default() -> Self {
         Self {
+            advanced_view: Arc::new(AtomicBool::new(false)),
             mode: EnumParam::new("Mode", ModeParam::Stereo),
             sync: BoolParam::new("Sync", true),
             time: time("Time", 375.0),
@@ -234,6 +239,23 @@ pub fn synced_ms(division: Division, tempo: Option<f64>) -> f32 {
 }
 
 impl DelayParams {
+    /// The names of the controls only the advanced view shows that are away from their
+    /// defaults, so the simple view can say that something it hides is shaping the sound.
+    pub fn hidden_changes(&self) -> Vec<&'static str> {
+        fn changed<P: Param>(param: &P) -> bool {
+            param.unmodulated_normalized_value() != param.default_normalized_value()
+        }
+        [
+            ("Wow & flutter", changed(&self.wobble)),
+            ("Tape drive", changed(&self.drive)),
+            ("Duck", changed(&self.duck)),
+            ("Width", changed(&self.width)),
+        ]
+        .into_iter()
+        .filter_map(|(name, changed)| changed.then_some(name))
+        .collect()
+    }
+
     /// Each side's delay time in ms at the host's tempo (ADR 0004).
     pub fn times_ms(&self, tempo: Option<f64>) -> [f32; MAX_CHANNELS] {
         if self.sync.value() {
@@ -431,6 +453,40 @@ mod tests {
         assert_eq!(params.times_ms(Some(100.0)), [450.0, 600.0]);
         assert_eq!(params.block_settings(None).mode, Mode::Stereo);
         assert_eq!(params.output.value(), 0.0);
+    }
+
+    /// Sets a parameter the way a host does.
+    fn set_plain<P: Param>(param: &P, value: P::Plain) {
+        // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
+        unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
+    }
+
+    #[test]
+    fn simple_view_flags_hidden_controls_that_shape_the_sound() {
+        let params = DelayParams::default();
+        assert!(params.hidden_changes().is_empty());
+        set_plain(&params.duck, 0.5);
+        set_plain(&params.wobble, 0.2);
+        assert_eq!(params.hidden_changes(), ["Wow & flutter", "Duck"]);
+        // Controls the simple view shows don't count.
+        set_plain(&params.feedback, 0.8);
+        set_plain(&params.high_cut, 3_000.0);
+        set_plain(&params.mode, ModeParam::PingPong);
+        assert_eq!(params.hidden_changes().len(), 2);
+        // Back at the default, a control stops counting.
+        set_plain(&params.duck, 0.0);
+        assert_eq!(params.hidden_changes(), ["Wow & flutter"]);
+    }
+
+    #[test]
+    fn the_view_is_saved_with_the_session() {
+        let params = DelayParams::default();
+        params.advanced_view.store(true, Ordering::Relaxed);
+        let saved = params.serialize_fields();
+        let loaded = DelayParams::default();
+        assert!(!loaded.advanced_view.load(Ordering::Relaxed));
+        loaded.deserialize_fields(&saved);
+        assert!(loaded.advanced_view.load(Ordering::Relaxed));
     }
 
     #[test]

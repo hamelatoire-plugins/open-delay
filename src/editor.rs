@@ -119,6 +119,7 @@ impl NiceEguiApp for DelayEditor {
         let (params, shared) = (&*self.params, &*self.shared);
         self.meters.update(shared);
         let meters = &self.meters;
+        let advanced = params.advanced_view.load(Ordering::Relaxed);
         ui.ctx().request_repaint();
 
         ResizableWindow::new("resize")
@@ -136,9 +137,9 @@ impl NiceEguiApp for DelayEditor {
                     let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 150.0, top.top()), top.max);
                     let taps_rect = Rect::from_min_max(top.min, Pos2::new(meters_rect.left() - gap, top.bottom()));
 
-                    taps_view(ui, taps_rect, params, shared, meters.duck);
+                    taps_view(ui, taps_rect, params, shared, meters.duck, advanced);
                     level_meters(ui, meters_rect, meters, shared, params);
-                    controls(ui, setter, bottom, params, shared);
+                    controls(ui, setter, bottom, params, shared, advanced);
                 });
             });
     }
@@ -175,6 +176,16 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &DelayParams, shared
                 set(setter, &params.mode, m);
             }
         }
+        ui.add_space(20.0);
+        let advanced = params.advanced_view.load(Ordering::Relaxed);
+        for (text, value, hover) in [
+            ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
+            ("ADVANCED", true, "Every control: adds wow, drive, duck and width"),
+        ] {
+            if ui.add_sized([84.0, 22.0], egui::Button::selectable(advanced == value, text)).on_hover_text(hover).clicked() {
+                params.advanced_view.store(value, Ordering::Relaxed);
+            }
+        }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let playing = shared.playing.load(Ordering::Relaxed);
             let text = match host_tempo(shared) {
@@ -196,7 +207,9 @@ fn nice_step(span: f32, lines: f32) -> f32 {
 
 /// The echoes of one hit: the dry hit at 0, then each echo, left above the line and right
 /// below, as tall as it is loud. Ghosts show how loud the echoes would be without ducking.
-fn taps_view(ui: &mut egui::Ui, rect: Rect, params: &DelayParams, shared: &Shared, duck: f32) {
+/// In the simple view, a note naming the hidden controls that are changed takes the place of
+/// the tags.
+fn taps_view(ui: &mut egui::Ui, rect: Rect, params: &DelayParams, shared: &Shared, duck: f32, advanced: bool) {
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 6.0, GRAPH);
     let plot = Rect::from_min_max(rect.min + Vec2::new(16.0, 34.0), rect.max - Vec2::new(16.0, 26.0));
@@ -301,7 +314,16 @@ fn taps_view(ui: &mut egui::Ui, rect: Rect, params: &DelayParams, shared: &Share
     if duck < 0.999 {
         tags.push("ducking");
     }
-    if !tags.is_empty() {
+    let hidden = if advanced { Vec::new() } else { params.hidden_changes() };
+    if !hidden.is_empty() {
+        let text = format!("Also set in Advanced: {}", hidden.join(", "));
+        let area = Rect::from_min_size(rect.left_top() + Vec2::new(80.0, 6.0), Vec2::new(rect.width() * 0.55, 18.0));
+        let label = egui::Label::new(RichText::new(text).size(12.0).color(NEGATIVE)).truncate().sense(Sense::click());
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area).layout(egui::Layout::left_to_right(egui::Align::Center)));
+        if child.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
+            params.advanced_view.store(true, Ordering::Relaxed);
+        }
+    } else if !tags.is_empty() {
         painter.text(rect.left_top() + Vec2::new(80.0, 8.0), Align2::LEFT_TOP, tags.join("  ·  "), FontId::proportional(12.0), DIM);
     }
 }
@@ -350,10 +372,12 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
     painter.rect_filled(Rect::from_min_max(mix_bar.min, Pos2::new(mix_bar.left() + mix * mix_bar.width(), mix_bar.bottom())), 2.0, ACCENT);
 }
 
-/// The four sections of knobs along the bottom.
-fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &DelayParams, shared: &Shared) {
+/// The sections of knobs along the bottom: time, feedback, tape and output in the advanced
+/// view, and time, feedback and a smaller output in the simple one (ADR 0013).
+fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &DelayParams, shared: &Shared, advanced: bool) {
     let gap = 10.0;
-    let cell = (rect.width() - 3.0 * gap) / 12.0;
+    let (cells, gaps) = if advanced { (12.0, 3.0) } else { (8.0, 2.0) };
+    let cell = (rect.width() - gaps * gap) / cells;
     let mut left = rect.left();
     let mut section = |cells: f32| {
         let r = Rect::from_min_max(Pos2::new(left, rect.top()), Pos2::new(left + cells * cell, rect.bottom()));
@@ -362,11 +386,15 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &DelayP
     };
     let time_rect = section(3.0);
     let loop_rect = section(3.0);
-    let tape_rect = section(2.0);
-    let out_rect = section(4.0);
+    let tape_rect = if advanced { section(2.0) } else { Rect::NOTHING };
+    let out_rect = section(if advanced { 4.0 } else { 2.0 });
     let knob_area = |r: Rect, i: usize| Rect::from_min_size(Pos2::new(r.left() + cell * i as f32, r.top() + 30.0), Vec2::new(cell, 84.0));
 
-    for (r, title) in [(time_rect, "TIME"), (loop_rect, "FEEDBACK"), (tape_rect, "TAPE"), (out_rect, "OUTPUT")] {
+    let mut sections = vec![(time_rect, "TIME"), (loop_rect, "FEEDBACK"), (out_rect, "OUTPUT")];
+    if advanced {
+        sections.insert(2, (tape_rect, "TAPE"));
+    }
+    for (r, title) in sections {
         ui.painter().rect_filled(r, 6.0, PANEL);
         ui.painter().text(r.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, title, FontId::proportional(12.0), LABEL);
     }
@@ -404,15 +432,19 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &DelayP
     knob(ui, setter, &params.low_cut, "LOW CUT", "A high-pass in the loop: each repeat gets thinner", true, 0.0, knob_area(loop_rect, 1));
     knob(ui, setter, &params.high_cut, "HIGH CUT", "A low-pass in the loop: each repeat gets darker", true, 0.0, knob_area(loop_rect, 2));
 
-    knob(ui, setter, &params.wobble, "WOW", "Wow and flutter: the tape's speed wobbles, bending the echoes' pitch", true, 0.0, knob_area(tape_rect, 0));
-    knob(ui, setter, &params.drive, "DRIVE", "Tape saturation in the loop: rounds off loud repeats, more with each pass", true, 0.0, knob_area(tape_rect, 1));
+    if advanced {
+        knob(ui, setter, &params.wobble, "WOW", "Wow and flutter: the tape's speed wobbles, bending the echoes' pitch", true, 0.0, knob_area(tape_rect, 0));
+        knob(ui, setter, &params.drive, "DRIVE", "Tape saturation in the loop: rounds off loud repeats, more with each pass", true, 0.0, knob_area(tape_rect, 1));
 
-    knob(ui, setter, &params.duck, "DUCK", "Pushes the echoes down while you play, and lets them back up in the gaps", true, 0.0, knob_area(out_rect, 0));
-    let unity = params.width.preview_normalized(1.0);
-    knob(ui, setter, &params.width, "WIDTH", "The echoes' stereo width. 0% is mono, 200% twice as wide", stereo, unity, knob_area(out_rect, 1));
-    knob(ui, setter, &params.mix, "MIX", "Dry against wet: the dry stays full up to 50%, the wet is full from 50%. 0% is the dry signal untouched", true, 0.0, knob_area(out_rect, 2));
+        knob(ui, setter, &params.duck, "DUCK", "Pushes the echoes down while you play, and lets them back up in the gaps", true, 0.0, knob_area(out_rect, 0));
+        let unity = params.width.preview_normalized(1.0);
+        knob(ui, setter, &params.width, "WIDTH", "The echoes' stereo width. 0% is mono, 200% twice as wide", stereo, unity, knob_area(out_rect, 1));
+    }
+    // Mix and Output follow Duck and Width, or start the section in the simple view.
+    let first = if advanced { 2 } else { 0 };
+    knob(ui, setter, &params.mix, "MIX", "Dry against wet: the dry stays full up to 50%, the wet is full from 50%. 0% is the dry signal untouched", true, 0.0, knob_area(out_rect, first));
     let zero = params.output.preview_normalized(0.0);
-    knob(ui, setter, &params.output, "OUTPUT", "The level after the mix", true, zero, knob_area(out_rect, 3));
+    knob(ui, setter, &params.output, "OUTPUT", "The level after the mix", true, zero, knob_area(out_rect, first + 1));
 }
 
 /// steps), double-click to reset it. The arc fills from `origin`, a normalized value.

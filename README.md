@@ -5,7 +5,17 @@ A delay in VST3 and CLAP formats (plus Audio Unit on macOS), written in Rust wit
 song's tempo, in stereo, ping-pong or with separate left and right times, with filters and tape
 character in the feedback loop, ducking, and a display that draws every echo.
 
-<img src="docs/screenshots/plugin.png" alt="Open Delay in Ping-pong mode synced to a dotted eighth: the echoes drawn as bars alternating above (left) and below (right) a centre line, fading with each repeat, with outlines showing how far ducking pushes them down; input, output and duck meters with a dry/wet bar; and the time, feedback, tape and output knobs" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Delay's simple view in Ping-pong mode synced to a dotted eighth: the echoes drawn as bars alternating above (left) and below (right) a centre line, fading with each repeat; input, output and duck meters with a dry/wet bar; and the time, feedback, low cut, high cut, mix and output knobs" width="760">
+
+- **Simple and advanced views.** The simple view shows the mode, the time, feedback, low and
+  high cut, mix and output. The advanced view adds the tape (wow and drive), duck and width.
+  Hidden controls keep working, and the simple view names any that are changed, so nothing
+  shapes the sound out of sight; click the note to show them. The view is saved with the
+  session.
+
+<img src="docs/screenshots/advanced.png" alt="Open Delay's advanced view: the same echoes, now with outlines showing how far ducking pushes them down, and the tape section (wow, drive) and duck and width knobs added to the row of knobs" width="760">
+
+<img src="docs/screenshots/simple-with-hidden-settings.png" alt="Open Delay's simple view with wow, drive and duck set: an orange note at the top of the echoes display reads Also set in Advanced: Wow & flutter, Tape drive, Duck" width="760">
 
 - **Time** from 1 ms to 4 s, or **synced** to the host's tempo from 1 bar to 1/32 (straight,
   dotted or triplet).
