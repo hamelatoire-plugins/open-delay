@@ -27,7 +27,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **Mix 0 is bit-transparent and there's no latency:** the dry path is never delayed or filtered (`mix_zero_is_bit_transparent`, `the_dry_signal_is_not_delayed`, ADR 0004).
 - **The display matches the sound:** `echo_taps` and the engine must agree (`impulse_responses_match_the_drawn_taps`). Change both together.
 - **No NaNs or denormals out:** non-finite input is treated as silence, states and the loop are flushed, feedback is capped at 95% and the saturation never adds gain (`no_nans_or_denormals_at_extreme_settings`, `stable_at_max_feedback`).
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the enum variant `#[id]`s (modes in `src/lib.rs`, note lengths in `src/sync.rs`), the `advanced_view` persist key (ADR 0013), `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes in `au/CMakeLists.txt` (ADR 0012) and the installer's `AppId` (ADR 0011). Renaming one breaks every saved session or install, so add new ones beside the old ones.
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the enum variant `#[id]`s (modes in `src/lib.rs`, note lengths in `src/sync.rs`), the `advanced_view` persist key (ADR 0013), `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes in `au/CMakeLists.txt` (ADR 0012), the installer's `AppId` (ADR 0011) and the macOS package identifiers (ADR 0015). Renaming one breaks every saved session or install, so add new ones beside the old ones.
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 
 ## Pull requests
