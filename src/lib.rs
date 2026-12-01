@@ -6,6 +6,7 @@ use std::sync::Arc;
 pub mod echo;
 mod editor;
 pub mod line;
+pub mod presets;
 pub mod sync;
 pub mod tape;
 
@@ -500,5 +501,102 @@ mod tests {
     fn unity_output_gain_is_exact() {
         // Mix 0 is only bit-transparent if 0 dB is exactly 1.
         assert_eq!(util::db_to_gain(0.0), 1.0);
+    }
+
+    /// Sets every parameter a preset sets, the way the host does when the editor applies it.
+    fn load_preset(params: &DelayParams, preset: &presets::Preset) {
+        for (id, ptr, _) in params.param_map() {
+            unsafe {
+                if let Some(t) = preset.target(&id, ptr) {
+                    ptr._internal_set_normalized_value(t);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn nan_free_through_every_preset() {
+        for preset in &presets::PRESETS {
+            let params = DelayParams::default();
+            load_preset(&params, preset);
+            let mut engine = Echo::new(48_000.0);
+            engine.set_block(&params.block_settings(Some(120.0)));
+            // The parameters' values, without the smoothers the host would have reset.
+            let s = SampleSettings {
+                feedback: params.feedback.value(),
+                low_cut_hz: params.low_cut.value(),
+                high_cut_hz: params.high_cut.value(),
+                wobble: params.wobble.value(),
+                drive: params.drive.value(),
+                duck: params.duck.value(),
+                width: params.width.value(),
+                mix: params.mix.value(),
+                output_gain: util::db_to_gain(params.output.value()),
+            };
+            let mut heard = false;
+            for i in 0..48_000 * 6 {
+                // Half a second of a loud chord, then the tail.
+                let x = if i < 24_000 { 0.8 * ((i as f32 * 0.031).sin() + (i as f32 * 0.047).sin()) * 0.5 } else { 0.0 };
+                let mut y = [0.0; 2];
+                engine.process(&s, &[x, -x * 0.7], &mut y);
+                for v in y {
+                    assert!(v.is_finite() && (v == 0.0 || v.abs() >= f32::MIN_POSITIVE), "{}: {v:e} at {i}", preset.name);
+                    assert!(v.abs() < 4.0, "{}: {v} at {i}", preset.name);
+                    heard |= i > 24_000 && v != 0.0;
+                }
+            }
+            assert!(heard, "{}: no echoes", preset.name);
+        }
+    }
+
+    #[test]
+    fn presets_name_real_parameters_in_range() {
+        let params = DelayParams::default();
+        let map = params.param_map();
+        let names: Vec<_> = presets::PRESETS.iter().map(|p| p.name).collect();
+        let unique: std::collections::BTreeSet<_> = names.iter().collect();
+        assert_eq!(unique.len(), names.len(), "{names:?}");
+        for preset in &presets::PRESETS {
+            for &(id, plain) in preset.values {
+                assert!(!presets::KEPT.contains(&id), "{}: sets {id}, which presets keep", preset.name);
+                let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
+                assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
+            }
+        }
+    }
+
+    #[test]
+    fn an_applied_preset_is_recognised_until_a_knob_moves() {
+        let params = DelayParams::default();
+        assert!(presets::current(&params).is_none());
+        for preset in &presets::PRESETS {
+            load_preset(&params, preset);
+            assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+            // The global controls don't count.
+            set_plain(&params.mix, 0.8);
+            set_plain(&params.output, -3.0);
+            assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+        }
+        set_plain(&params.feedback, 0.9);
+        assert!(presets::current(&params).is_none());
+    }
+
+    #[test]
+    fn presets_set_the_enums_they_name() {
+        let params = DelayParams::default();
+        let by_name = |name: &str| presets::PRESETS.iter().find(|p| p.name == name).unwrap();
+        load_preset(&params, by_name("Ambient Wash"));
+        assert_eq!(params.mode.value(), ModeParam::Dual);
+        assert_eq!(params.division.value(), Division::QuarterDotted);
+        assert_eq!(params.division_right.value(), Division::Half);
+        load_preset(&params, by_name("Ping-Pong"));
+        assert_eq!(params.mode.value(), ModeParam::PingPong);
+        assert_eq!(params.division.value(), Division::Quarter);
+        // Left out, so back to the default.
+        assert_eq!(params.division_right.value(), Division::Quarter);
+        load_preset(&params, by_name("Slapback"));
+        assert!(!params.sync.value());
+        assert_eq!(params.times_ms(None)[0], 110.0);
     }
 }

@@ -1,4 +1,5 @@
 use crate::echo::{echo_taps, mix_gains, BlockSettings, Mode, MAX_TIME_MS};
+use crate::presets::{current, PRESETS};
 use crate::{ms_to_string, DelayParams, ModeParam, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
@@ -126,7 +127,7 @@ impl NiceEguiApp for DelayEditor {
             .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
             .show(ui, |ui| {
                 egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, setter, params, shared);
+                    top_bar(ui, gui, setter, params, shared);
                     ui.add_space(6.0);
 
                     let full = ui.available_rect_before_wrap();
@@ -157,7 +158,7 @@ fn host_tempo(shared: &Shared) -> Option<f64> {
     (tempo > 0.0).then_some(tempo as f64)
 }
 
-fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &DelayParams, shared: &Shared) {
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &DelayParams, shared: &Shared) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("OPEN DELAY").size(17.0).strong().color(Color32::from_gray(225)));
         ui.add_space(20.0);
@@ -186,6 +187,22 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &DelayParams, shared
                 params.advanced_view.store(value, Ordering::Relaxed);
             }
         }
+        ui.add_space(20.0);
+        ui.label(RichText::new("PRESET").color(LABEL));
+        let selected = current(params);
+        egui::ComboBox::from_id_salt("preset")
+            .width(130.0)
+            .selected_text(selected.map_or("Custom", |p| p.name))
+            .show_ui(ui, |ui| {
+                for preset in &PRESETS {
+                    let is = selected.is_some_and(|p| p.name == preset.name);
+                    if ui.selectable_label(is, preset.name).on_hover_text(preset.description).clicked() {
+                        preset.apply(params, gui);
+                    }
+                }
+            })
+            .response
+            .on_hover_text(selected.map_or("Your own settings. Pick a preset to start from: it sets everything but Mix and Output", |p| p.description));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let playing = shared.playing.load(Ordering::Relaxed);
             let text = match host_tempo(shared) {

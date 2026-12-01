@@ -17,6 +17,9 @@ character in the feedback loop, ducking, and a display that draws every echo.
 
 <img src="docs/screenshots/simple-with-hidden-settings.png" alt="Open Delay's simple view with wow, drive and duck set: an orange note at the top of the echoes display reads Also set in Advanced: Wow & flutter, Tape drive, Duck" width="760">
 
+- **Factory presets** in the top bar: Slapback, Dotted Eighth, Ping-Pong, Tape Echo, Dub
+  Feedback, Ambient Wash and Short Doubler. A preset sets everything but Mix and Output, goes
+  through the host so it can be undone, and the menu shows "Custom" once you move a knob.
 - **Time** from 1 ms to 4 s, or **synced** to the host's tempo from 1 bar to 1/32 (straight,
   dotted or triplet).
 - **Three modes**: **Stereo** (each side echoes itself), **Ping-pong** (echoes bounce left,

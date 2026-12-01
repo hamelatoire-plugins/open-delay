@@ -1,6 +1,6 @@
 # Open Delay
 
-A delay plugin (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, built with nice-plug and egui: free or tempo-synced times, stereo, ping-pong and dual modes, low cut, high cut and tape wow, flutter and saturation in the feedback loop, ducking, width and a dry/wet mix. `README.md` covers the features, how to build it and the release process. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. An ADR marked `proposed` isn't built on `main`.
+A delay plugin (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, built with nice-plug and egui: free or tempo-synced times, stereo, ping-pong and dual modes, low cut, high cut and tape wow, flutter and saturation in the feedback loop, ducking, width, a dry/wet mix and factory presets. `README.md` covers the features, how to build it and the release process. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. An ADR marked `proposed` isn't built on `main`.
 
 ## Commands
 
@@ -18,6 +18,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/sync.rs`: the note lengths and the tempo fallback (ADR 0004).
 - `src/tape.rs`: wow and flutter, and the saturation (ADR 0006).
 - `src/echo.rs`: the engine: the crossfading taps (ADR 0005), the loop (ADR 0006), the three modes (ADR 0007), ducking, width and mix (ADR 0008), and `echo_taps`, the echoes the editor draws.
+- `src/presets.rs`: the factory presets (ADR 0014). A new parameter goes back to its default in every preset that doesn't name it; Mix and Output are never set by a preset.
 - `src/lib.rs`: parameters, the host tempo and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0013). A new control goes in one view or the other; an advanced-only one also goes in `DelayParams::hidden_changes`.
 
 ## Rules the code depends on
