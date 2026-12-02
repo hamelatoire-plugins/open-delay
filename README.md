@@ -20,6 +20,11 @@ character in the feedback loop, ducking, and a display that draws every echo.
 - **Factory presets** in the top bar: Slapback, Dotted Eighth, Ping-Pong, Tape Echo, Dub
   Feedback, Ambient Wash and Short Doubler. A preset sets everything but Mix and Output, goes
   through the host so it can be undone, and the menu shows "Custom" once you move a knob.
+- **User presets** in the same PRESET menu: save the current settings under a name, load them
+  later and delete them. Each one is a JSON file in `Documents\Hamelatoire\Open Delay\Presets`
+  (on macOS, `~/Library/Audio/Presets/Hamelatoire/Open Delay/Presets`), so you can copy or share
+  it. Loading leaves Mix and Output where they are, and the Folder button opens the folder. See
+  [ADR 0016](docs/adr/0016-user-presets.md).
 - **Time** from 1 ms to 4 s, or **synced** to the host's tempo from 1 bar to 1/32 (straight,
   dotted or triplet).
 - **Three modes**: **Stereo** (each side echoes itself), **Ping-pong** (echoes bounce left,

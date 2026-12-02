@@ -1,6 +1,7 @@
 use crate::echo::{echo_taps, mix_gains, BlockSettings, Mode, MAX_TIME_MS};
-use crate::presets::{current, PRESETS};
-use crate::{ms_to_string, DelayParams, ModeParam, Shared, FLOOR_DB};
+use crate::presets::{current, KEPT, PRESETS};
+use crate::user_presets::{Factory, PresetMenu};
+use crate::{ms_to_string, DelayParams, ModeParam, OpenDelay, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
@@ -50,7 +51,13 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<DelayParams>, shar
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        DelayEditor { params, shared, gui: None, meters: Meters::default() },
+        DelayEditor {
+            presets: PresetMenu::new(OpenDelay::NAME, OpenDelay::CLAP_ID, &KEPT, params.user_preset.clone()),
+            params,
+            shared,
+            gui: None,
+            meters: Meters::default(),
+        },
     )
 }
 
@@ -90,6 +97,8 @@ pub struct DelayEditor {
     /// Only set while the window is open.
     gui: Option<GuiContext>,
     meters: Meters,
+    /// The preset menu, with the user presets (ADR 0016).
+    presets: PresetMenu,
 }
 
 impl NiceEguiApp for DelayEditor {
@@ -105,6 +114,7 @@ impl NiceEguiApp for DelayEditor {
         style.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.6);
         ctx.set_global_style(style);
         self.gui = Some(gui);
+        self.presets.refresh();
         Ok(())
     }
 
@@ -127,7 +137,7 @@ impl NiceEguiApp for DelayEditor {
             .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
             .show(ui, |ui| {
                 egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, setter, params, shared);
+                    top_bar(ui, gui, setter, params, shared, &mut self.presets);
                     ui.add_space(6.0);
 
                     let full = ui.available_rect_before_wrap();
@@ -158,7 +168,7 @@ fn host_tempo(shared: &Shared) -> Option<f64> {
     (tempo > 0.0).then_some(tempo as f64)
 }
 
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &DelayParams, shared: &Shared) {
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &DelayParams, shared: &Shared, presets: &mut PresetMenu) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("OPEN DELAY").size(17.0).strong().color(Color32::from_gray(225)));
         ui.add_space(20.0);
@@ -189,20 +199,11 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &D
         }
         ui.add_space(20.0);
         ui.label(RichText::new("PRESET").color(LABEL));
-        let selected = current(params);
-        egui::ComboBox::from_id_salt("preset")
-            .width(130.0)
-            .selected_text(selected.map_or("Custom", |p| p.name))
-            .show_ui(ui, |ui| {
-                for preset in &PRESETS {
-                    let is = selected.is_some_and(|p| p.name == preset.name);
-                    if ui.selectable_label(is, preset.name).on_hover_text(preset.description).clicked() {
-                        preset.apply(params, gui);
-                    }
-                }
-            })
-            .response
-            .on_hover_text(selected.map_or("Your own settings. Pick a preset to start from: it sets everything but Mix and Output", |p| p.description));
+        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
+        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
+        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
+            preset.apply(params, gui);
+        }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let playing = shared.playing.load(Ordering::Relaxed);
             let text = match host_tempo(shared) {

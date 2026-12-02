@@ -1,7 +1,7 @@
 use nice_plug::prelude::*;
 use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 pub mod echo;
 mod editor;
@@ -9,6 +9,7 @@ pub mod line;
 pub mod presets;
 pub mod sync;
 pub mod tape;
+pub mod user_presets;
 
 use echo::{
     BlockSettings, Echo, Mode, SampleSettings, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS, MAX_FEEDBACK,
@@ -136,6 +137,10 @@ pub struct DelayParams {
     pub mix: FloatParam,
     #[id = "output"]
     pub output: FloatParam,
+    /// The user preset last loaded or saved, so the menu still shows it after the editor or
+    /// the project is reopened (ADR 0016).
+    #[persist = "user-preset"]
+    pub user_preset: Arc<RwLock<String>>,
 }
 
 pub fn hz_to_string(v: f32) -> String {
@@ -230,6 +235,7 @@ impl Default for DelayParams {
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
                 .with_unit(" dB"),
+            user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
 }
