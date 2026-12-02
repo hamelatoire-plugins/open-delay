@@ -19,7 +19,7 @@ The same design as Open Lo-fi's presets, so the family works alike.
 - **Presets that also set Mix:** it would make each preset sound complete on an insert, but break every send, where the mix must stay at 100%.
 - **Leaving out parameters a preset doesn't care about, keeping their current values:** the same preset would sound different depending on what came before, and the menu couldn't tell whether a preset is still in place.
 - **Setting the parameters directly, around the host:** the host wouldn't see the change, so it couldn't undo or automate it, and would save stale values.
-- **User presets saved to disk:** hosts already save and recall plugin states; that can come later if it's missed.
+- **User presets saved to disk:** hosts already save and recall plugin states. They came later as [ADR 0016](0016-user-presets.md).
 
 ## Consequences
 
