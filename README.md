@@ -147,6 +147,27 @@ To build the package yourself on a Mac, bundle the plugin and the Audio Unit as 
 `./installer/macos/build.sh`. It writes the package to `target/installer/`. See
 [ADR 0015](docs/adr/0015-macos-installer-with-pkgbuild.md).
 
+### Installing on Linux with a package
+
+Each release has a package for each distribution family, from the
+[latest release](https://github.com/hamelatoire-plugins/open-delay/releases/latest):
+
+- Debian and Ubuntu: `open-delay-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
+- Fedora: `open-delay-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`
+- Arch: `open-delay-<version>-linux-x86_64.pkg.tar.zst`, with `sudo pacman -U ./<file>`
+
+The plugins go to `/usr/lib/vst3/OpenDelay.vst3` and `/usr/lib/clap/OpenDelay.clap`, where hosts
+look by default. Installing needs root. Remove the plugin with the same package manager:
+`sudo apt remove open-delay`, `sudo dnf remove open-delay` or `sudo pacman -R open-delay`.
+
+Without root, copy the bundles into `~/.vst3` and `~/.clap` from the zip instead. Then your host
+may list the plugin twice if the package is installed too.
+
+To build the packages yourself, bundle the plugin, then run `./installer/linux/build.sh`. It
+builds whichever of `dpkg-deb`, `rpmbuild` and `makepkg` is installed, and writes to
+`target/installer/`. Run `makepkg` as a normal user. See
+[ADR 0017](docs/adr/0017-linux-packages.md).
+
 ## Tests
 
 ```sh
