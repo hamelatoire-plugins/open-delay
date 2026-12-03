@@ -20,6 +20,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/echo.rs`: the engine: the crossfading taps (ADR 0005), the loop (ADR 0006), the three modes (ADR 0007), ducking, width and mix (ADR 0008), and `echo_taps`, the echoes the editor draws.
 - `src/presets.rs`: the factory presets (ADR 0014). A new parameter goes back to its default in every preset that doesn't name it; Mix and Output are never set by a preset.
 - `src/user_presets.rs`: user presets as JSON files in the Documents folder (ADR 0016). It's copied unchanged from Open Lo-fi into every plugin, so a fix goes into each copy, not only this one. Don't change it here alone.
+- `installer/linux/build.sh`: the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0017).
 - `src/lib.rs`: parameters, the host tempo and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0013). A new control goes in one view or the other; an advanced-only one also goes in `DelayParams::hidden_changes`.
 
 ## Rules the code depends on
