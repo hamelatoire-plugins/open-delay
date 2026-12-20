@@ -329,7 +329,8 @@ jobs:
           if [[ "$RUNNER_OS" == Windows ]]; then asset="$CLAP_VALIDATOR-windows.zip"; else asset="$CLAP_VALIDATOR-ubuntu-22.04.zip"; fi
           gh release download 0.4.1 --repo free-audio/clap-validator --pattern "$asset" --dir "$RUNNER_TEMP/tools" --clobber ||
             curl -sSL -o "$RUNNER_TEMP/tools/$asset" "https://github.com/free-audio/clap-validator/releases/download/0.4.1/$asset"
-          unzip -q "$RUNNER_TEMP/tools/$asset" -d "$RUNNER_TEMP/tools/clap-validator"
+          # The Windows runner has no unzip, but has 7-Zip.
+          if [[ "$RUNNER_OS" == Windows ]]; then 7z x -y "-o$RUNNER_TEMP/tools/clap-validator" "$RUNNER_TEMP/tools/$asset" >/dev/null; else unzip -q "$RUNNER_TEMP/tools/$asset" -d "$RUNNER_TEMP/tools/clap-validator"; fi
           # The Linux zip holds a .tar.gz with the binary inside; unpack it too.
           find "$RUNNER_TEMP/tools/clap-validator" -name '*.tar.gz' -exec tar -xzf {} -C "$RUNNER_TEMP/tools/clap-validator" \;
         env:
@@ -347,7 +348,7 @@ jobs:
         shell: bash
         run: |
           gh release download "$PLUGINVAL" --repo Tracktion/pluginval --pattern pluginval_Windows.zip --dir "$RUNNER_TEMP/tools" --clobber
-          unzip -q "$RUNNER_TEMP/tools/pluginval_Windows.zip" -d "$RUNNER_TEMP/tools/pluginval"
+          7z x -y "-o$RUNNER_TEMP/tools/pluginval" "$RUNNER_TEMP/tools/pluginval_Windows.zip" >/dev/null
         env:
           GH_TOKEN: ${{ github.token }}
 

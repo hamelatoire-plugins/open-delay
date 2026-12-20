@@ -200,7 +200,8 @@ fn every_common_sample_rate_gives_a_finite_signal() {
 #[test]
 fn the_latency_is_reported_only_from_activate() {
     let source = include_str!("lib.rs");
-    let code = &source[..source.find("#[cfg(test)]\nmod tests").unwrap()];
+    // Not matched across a line break: a Windows checkout has CRLF endings.
+    let code = &source[..source.find("mod tests {").unwrap()];
     assert_eq!(code.matches("set_latency_samples").count(), 1);
     let at = code.find("set_latency_samples(0)").expect("reports no latency");
     let activate = code.find("fn activate(").unwrap();
