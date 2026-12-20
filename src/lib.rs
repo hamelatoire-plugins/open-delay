@@ -242,7 +242,8 @@ impl Default for DelayParams {
                 FloatRange::Skewed { min: LOW_CUT_OFF_HZ, max: 2_000.0, factor: FloatRange::skew_factor(-1.5) },
             )
             .with_smoother(SmoothingStyle::Logarithmic(30.0))
-            .with_value_to_string(Arc::new(|v| if v <= LOW_CUT_OFF_HZ + 0.01 { "Off".to_owned() } else { hz_to_string(v) }))
+            // Off up to 20.06 Hz: 20.05 and up shows as "20.1 Hz", which reads back above it.
+            .with_value_to_string(Arc::new(|v| if v < LOW_CUT_OFF_HZ + 0.06 { "Off".to_owned() } else { hz_to_string(v) }))
             .with_string_to_value(Arc::new(|t| string_to_hz(t, LOW_CUT_OFF_HZ))),
             high_cut: FloatParam::new(
                 "High cut",
@@ -250,7 +251,7 @@ impl Default for DelayParams {
                 FloatRange::Skewed { min: 1_000.0, max: HIGH_CUT_OFF_HZ, factor: FloatRange::skew_factor(-1.0) },
             )
             .with_smoother(SmoothingStyle::Logarithmic(30.0))
-            .with_value_to_string(Arc::new(|v| if v >= HIGH_CUT_OFF_HZ - 0.5 { "Off".to_owned() } else { hz_to_string(v) }))
+            .with_value_to_string(Arc::new(|v| if v >= HIGH_CUT_OFF_HZ - 5.0 { "Off".to_owned() } else { hz_to_string(v) }))
             .with_string_to_value(Arc::new(|t| string_to_hz(t, HIGH_CUT_OFF_HZ))),
             wobble: percent("Wow & flutter", 0.0, 0.0, 1.0),
             drive: percent("Tape drive", 0.0, 0.0, 1.0),
@@ -510,6 +511,23 @@ mod tests {
         assert_eq!(string_to_ms("375 ms"), Some(375.0));
         assert_eq!(string_to_ms("1.5 s"), Some(1500.0));
         assert_eq!(string_to_ms("80"), Some(80.0));
+    }
+
+    /// clap-validator's `param-conversions`: a value's text, read back and written again, must
+    /// give the same text. A value that shows as "20.0 Hz" used to read back as Off.
+    #[test]
+    fn the_cuts_text_round_trips_next_to_off() {
+        let params = DelayParams::default();
+        for (param, lo, hi) in [(&params.low_cut, LOW_CUT_OFF_HZ, 40.0), (&params.high_cut, 19_900.0, HIGH_CUT_OFF_HZ)] {
+            let steps = 2_000;
+            for i in 0..=steps {
+                let hz = lo + (hi - lo) * i as f32 / steps as f32;
+                let text = param.normalized_value_to_string(param.preview_normalized(hz), true);
+                let back = param.string_to_normalized_value(&text).unwrap_or_else(|| panic!("{text} doesn't parse"));
+                let again = param.normalized_value_to_string(back, true);
+                assert_eq!(text, again, "{hz} Hz -> {text} -> {again}");
+            }
+        }
     }
 
     #[test]
