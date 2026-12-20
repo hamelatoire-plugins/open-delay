@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- The AUv3's entitlements (ADR 0020). macOS only registers a sandboxed appex. -->
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+    <!-- The update check (ADR 0018) asks GitHub for the latest release. -->
+    <key>com.apple.security.network.client</key>
+    <true/>
+</dict>
+</plist>

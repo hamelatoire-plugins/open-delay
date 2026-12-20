@@ -1,6 +1,6 @@
 # Open Delay
 
-A delay in VST3 and CLAP formats (plus Audio Unit on macOS), written in Rust with
+A delay in VST3 and CLAP formats (plus Audio Units, AUv2 and AUv3, on macOS), written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui: echoes in ms or locked to your
 song's tempo, in stereo, ping-pong or with separate left and right times, with filters and tape
 character in the feedback loop, ducking, and a display that draws every echo.
@@ -8,17 +8,18 @@ character in the feedback loop, ducking, and a display that draws every echo.
 <img src="docs/screenshots/plugin.png" alt="Open Delay's simple view in Ping-pong mode synced to a dotted eighth: the echoes drawn as bars alternating above (left) and below (right) a centre line, fading with each repeat; input, output and duck meters with a dry/wet bar; and the time, feedback, low cut, high cut, mix and output knobs" width="760">
 
 - **Simple and advanced views.** The simple view shows the mode, the time, feedback, low and
-  high cut, mix and output. The advanced view adds the tape (wow and drive), duck and width.
+  high cut, mix and output. The advanced view adds the tape (wow and drive), the BBD switch, modulation,
+  duck and release, width and trails.
   Hidden controls keep working, and the simple view names any that are changed, so nothing
   shapes the sound out of sight; click the note to show them. The view is saved with the
   session.
 
-<img src="docs/screenshots/advanced.png" alt="Open Delay's advanced view: the same echoes, now with outlines showing how far ducking pushes them down, and the tape section (wow, drive) and duck and width knobs added to the row of knobs" width="760">
+<img src="docs/screenshots/advanced.png" alt="Open Delay's advanced view: the same echoes, with a BBD switch beside feedback, the tape section (wow, drive), the modulation section (depth, rate), duck, release, width and a trails switch added to the row of knobs" width="760">
 
 <img src="docs/screenshots/simple-with-hidden-settings.png" alt="Open Delay's simple view with wow, drive and duck set: an orange note at the top of the echoes display reads Also set in Advanced: Wow & flutter, Tape drive, Duck" width="760">
 
 - **Factory presets** in the top bar: Slapback, Dotted Eighth, Ping-Pong, Tape Echo, Dub
-  Feedback, Ambient Wash and Short Doubler. A preset sets everything but Mix and Output, goes
+  Feedback, Ambient Wash and Short Doubler. A preset sets everything but Mix, Output, Trails and Bypass, goes
   through the host so it can be undone, and the menu shows "Custom" once you move a knob.
 - **User presets** in the same PRESET menu: save the current settings under a name, load them
   later and delete them. Each one is a JSON file in `Documents\Hamelatoire\Open Delay\Presets`
@@ -33,7 +34,16 @@ character in the feedback loop, ducking, and a display that draws every echo.
   gets thinner and darker than the last.
 - **Tape**: **Wow** (wow and flutter that bend the echoes' pitch, more with each repeat) and
   **Drive** (soft saturation in the loop that rounds off loud repeats). Both are off at 0.
-- **Duck**: pushes the echoes down while you play and lets them back up in the gaps.
+- **BBD**: voices the loop as a bucket-brigade chip, so long delays get darker.
+- **Modulation**: a depth and a rate that bend the echoes' pitch like a chorus.
+- **Duck**: pushes the echoes down while you play and lets them back up in the gaps, as fast as
+  **Release** says.
+- **Trails**: when your host bypasses the plugin, the echoes ring out, then the plugin passes
+  the input bit for bit.
+- **Updates**: an opt-in, once-a-day check for a newer release. It's off until you turn it on,
+  sends only your IP address and the plugin's version, and downloads nothing.
+- **Keyboard**: Tab to a knob, then use the arrow keys, Page Up and Down, with Shift for fine
+  steps.
 - **Width** of the echoes from mono to twice as wide, **Mix** (the dry stays at full level up
   to 50%, the echoes are at full level from 50%; at 0% the dry signal comes through bit for
   bit) and **Output** gain.
@@ -76,7 +86,8 @@ as artifacts. A pull request that only changes the website or documentation (`si
 `.claude/`, `.github/workflows/pages.yml` or any `.md` file) skips the build steps, so its
 required checks pass at once.
 
-The macOS build also has `OpenDelay.component`, an Audio Unit for Logic, GarageBand and other
+The macOS build also has `OpenDelay AUv3.app`, the AUv3 (build it with `./au/build-auv3.sh`,
+which needs Xcode; open the app once so macOS lists the extension), and `OpenDelay.component`, an Audio Unit for Logic, GarageBand and other
 hosts that only load Audio Units. It's the CLAP wrapped with
 [clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
 on its own. To build it on a Mac, run `./au/build.sh` after
@@ -122,7 +133,8 @@ It writes the installer to `target/installer/`.
 Download `open-delay-<version>-macos.pkg` from the
 [latest release](https://github.com/hamelatoire-plugins/open-delay/releases/latest) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
-`/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit),
+`/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit), and the
+AUv3 app to `/Applications`,
 so the installer asks for an administrator password. Open a newer one to update.
 
 The package isn't signed or notarized yet, so macOS refuses to open it at first:
@@ -140,7 +152,7 @@ delete its bundles from the folders above, then forget its receipts:
 
 ```sh
 pkgutil --pkgs | grep com.hamelatoire.open-delay
-sudo pkgutil --forget com.hamelatoire.open-delay.vst3   # and .clap, .au
+sudo pkgutil --forget com.hamelatoire.open-delay.vst3   # and .clap, .au, .auv3
 ```
 
 To build the package yourself on a Mac, bundle the plugin and the Audio Unit as above, then run
