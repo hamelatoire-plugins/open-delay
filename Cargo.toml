@@ -26,6 +26,8 @@ egui = { version = "0.37", default-features = false, features = ["monochrome_emo
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 dirs = "6"
+# The opt-in update check (src/update_check.rs, ADR 0018). MIT OR Apache-2.0.
+ureq = "3"
 
 [dev-dependencies]
 # The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.

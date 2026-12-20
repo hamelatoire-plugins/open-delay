@@ -98,8 +98,9 @@ pub const PRESETS: [Preset; 7] = [
 ];
 
 /// The parameters a preset doesn't set itself: the global ones, which stay where the user
-/// put them, since a delay on an insert and one on a send need very different mixes.
-pub const KEPT: [&str; 2] = ["mix", "output"];
+/// put them, since a delay on an insert and one on a send need very different mixes, and the
+/// host's bypass with its trails choice (ADR 0023), which are about the session, not the sound.
+pub const KEPT: [&str; 4] = ["mix", "output", "trails", "bypass"];
 
 impl Preset {
     /// The normalized value this preset gives the parameter, or `None` for one it keeps.

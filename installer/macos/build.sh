@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Builds the macOS installer from the bundles in target/bundled, so run
-# `cargo xtask bundle-universal delay --release` and `./au/build.sh` first.
+# `cargo xtask bundle-universal delay --release`, `./au/build.sh` and `./au/build-auv3.sh` first.
 # Writes target/installer/open-delay-<version>-macos.pkg (ADR 0015).
 #
 #   ./installer/macos/build.sh                   # the version in Cargo.toml
 #   ./installer/macos/build.sh --version 0.2.0   # stamp a version, as CI does
 #
-# One component package per format (VST3, CLAP and, when there is one, the Audio Unit),
-# joined by productbuild with a choice for each format.
+# One component package per format (VST3, CLAP and, when they were built, the Audio Unit and
+# the AUv3 host app), joined by productbuild with a choice for each format.
 #
 # Optional signing, off unless set (the plugin is only ad-hoc signed today):
 #   MACOS_INSTALLER_IDENTITY  "Developer ID Installer: ..." to sign the pkg
@@ -48,24 +48,32 @@ done
 # The same identifier every release, so macOS upgrades the receipt in place (ADR 0015).
 # The bundle installer uses com.hamelatoire.bundle.<repo>.<format> for the same files.
 identifier() { echo "com.hamelatoire.$repo.$1"; }
-format_title() { case $1 in vst3) echo VST3 ;; clap) echo CLAP ;; au) echo 'Audio Unit' ;; esac; }
-format_folder() { case $1 in vst3) echo VST3 ;; clap) echo CLAP ;; au) echo Components ;; esac; }
-format_extension() { case $1 in au) echo component ;; *) echo "$1" ;; esac; }
+format_title() { case $1 in vst3) echo VST3 ;; clap) echo CLAP ;; au) echo 'Audio Unit' ;; auv3) echo 'Audio Unit v3' ;; esac; }
+# The AUv3 is an app extension, which macOS registers from its host app in /Applications (ADR 0020).
+format_folder() {
+    case $1 in
+        vst3) echo /Library/Audio/Plug-Ins/VST3 ;;
+        clap) echo /Library/Audio/Plug-Ins/CLAP ;;
+        au) echo /Library/Audio/Plug-Ins/Components ;;
+        auv3) echo /Applications ;;
+    esac
+}
+format_bundle() { case $1 in au) echo "$name.component" ;; auv3) echo "$name AUv3.app" ;; *) echo "$name.$1" ;; esac; }
 xml() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g' <<< "$1"; }
 
 outline=()
 choices=()
 pkg_refs=()
-for format in vst3 clap au; do
-    bundle="$name.$(format_extension "$format")"
+for format in vst3 clap au auv3; do
+    bundle=$(format_bundle "$format")
     if [[ ! -d $bundled/$bundle ]]; then
-        # Only the Audio Unit may be missing: not every plugin has one.
-        [[ $format == au ]] && continue
+        # Only the Audio Units may be missing: not every plugin has them.
+        [[ $format == au || $format == auv3 ]] && continue
         echo "$bundled/$bundle is missing. Run: cargo xtask bundle-universal delay --release" >&2
         exit 1
     fi
     id=$(identifier "$format")
-    folder=/Library/Audio/Plug-Ins/$(format_folder "$format")
+    folder=$(format_folder "$format")
     payload=$build/roots/$format
     mkdir -p "$payload"
     ditto "$bundled/$bundle" "$payload/$bundle"
@@ -107,7 +115,7 @@ done
 {
     echo "$title $version"
     echo
-    echo "Free, GPL audio plugin from hamelatoire-plugins, universal (Apple Silicon and Intel). Choose Customize to pick the formats. They go to /Library/Audio/Plug-Ins, where every host looks."
+    echo "Free, GPL audio plugin from hamelatoire-plugins, universal (Apple Silicon and Intel). Choose Customize to pick the formats. They go to /Library/Audio/Plug-Ins, where every host looks. The Audio Unit v3 is an app that goes to /Applications: open it once so macOS lists its extension."
 } > "$build/resources/welcome.txt"
 cp "$root/COPYING" "$build/resources/COPYING.txt"
 

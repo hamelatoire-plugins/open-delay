@@ -3,17 +3,22 @@ use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
+pub mod accessibility;
+pub mod analogue;
 pub mod echo;
 mod editor;
+#[cfg(test)]
+mod host_tests;
 pub mod line;
 pub mod presets;
 pub mod sync;
 pub mod tape;
+pub mod update_check;
 pub mod user_presets;
 
 use echo::{
-    BlockSettings, Echo, Mode, SampleSettings, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS, MAX_FEEDBACK,
-    MAX_TIME_MS, MIN_TIME_MS,
+    BlockSettings, Echo, Mode, SampleSettings, DUCK_RELEASE_MS, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS,
+    MAX_DUCK_RELEASE_MS, MAX_FEEDBACK, MAX_MOD_HZ, MAX_MOD_MS, MAX_TIME_MS, MIN_DUCK_RELEASE_MS, MIN_MOD_HZ, MIN_TIME_MS,
 };
 use sync::{tempo_or_default, Division};
 
@@ -127,9 +132,20 @@ pub struct DelayParams {
     /// Tape saturation in the loop.
     #[id = "drive"]
     pub drive: FloatParam,
+    /// The loop voiced as a bucket brigade (ADR 0022).
+    #[id = "bbd"]
+    pub bbd: BoolParam,
+    /// A sine on the delay time: its depth in ms and its rate (ADR 0022).
+    #[id = "mod_depth"]
+    pub mod_depth: FloatParam,
+    #[id = "mod_rate"]
+    pub mod_rate: FloatParam,
     /// How far the input pushes the echoes down.
     #[id = "duck"]
     pub duck: FloatParam,
+    /// How fast the echoes come back up once the input stops (ADR 0022).
+    #[id = "duck_release"]
+    pub duck_release: FloatParam,
     /// The echoes' stereo width.
     #[id = "width"]
     pub width: FloatParam,
@@ -137,6 +153,12 @@ pub struct DelayParams {
     pub mix: FloatParam,
     #[id = "output"]
     pub output: FloatParam,
+    /// Whether the echoes ring out when the host bypasses the plugin (ADR 0023).
+    #[id = "trails"]
+    pub trails: BoolParam,
+    /// The host's bypass. The plugin keeps running while bypassed so the echoes can ring out.
+    #[id = "bypass"]
+    pub bypass: BoolParam,
     /// The user preset last loaded or saved, so the menu still shows it after the editor or
     /// the project is reopened (ADR 0016).
     #[persist = "user-preset"]
@@ -194,7 +216,11 @@ fn percent(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
 }
 
 fn time(name: &str, default: f32) -> FloatParam {
-    FloatParam::new(name, default, FloatRange::Skewed { min: MIN_TIME_MS, max: MAX_TIME_MS, factor: FloatRange::skew_factor(-2.0) })
+    time_range(name, default, MIN_TIME_MS, MAX_TIME_MS)
+}
+
+fn time_range(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
+    FloatParam::new(name, default, FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-2.0) })
         .with_value_to_string(Arc::new(ms_to_string))
         .with_string_to_value(Arc::new(string_to_ms))
 }
@@ -228,13 +254,30 @@ impl Default for DelayParams {
             .with_string_to_value(Arc::new(|t| string_to_hz(t, HIGH_CUT_OFF_HZ))),
             wobble: percent("Wow & flutter", 0.0, 0.0, 1.0),
             drive: percent("Tape drive", 0.0, 0.0, 1.0),
+            bbd: BoolParam::new("BBD", false),
+            mod_depth: FloatParam::new("Mod depth", 0.0, FloatRange::Linear { min: 0.0, max: MAX_MOD_MS })
+                .with_smoother(SmoothingStyle::Linear(30.0))
+                .with_step_size(0.01)
+                .with_value_to_string(Arc::new(|v| if v <= 0.0 { "Off".to_owned() } else { format!("{v:.2} ms") }))
+                .with_string_to_value(Arc::new(|t| if t.trim().eq_ignore_ascii_case("off") { Some(0.0) } else { string_to_ms(t) })),
+            mod_rate: FloatParam::new(
+                "Mod rate",
+                0.5,
+                FloatRange::Skewed { min: MIN_MOD_HZ, max: MAX_MOD_HZ, factor: FloatRange::skew_factor(-1.5) },
+            )
+            .with_smoother(SmoothingStyle::Linear(30.0))
+            .with_value_to_string(Arc::new(|v| format!("{v:.2} Hz")))
+            .with_string_to_value(Arc::new(|t| t.trim().to_lowercase().trim_end_matches("hz").trim().parse().ok())),
             duck: percent("Duck", 0.0, 0.0, 1.0),
+            duck_release: time_range("Duck release", DUCK_RELEASE_MS, MIN_DUCK_RELEASE_MS, MAX_DUCK_RELEASE_MS),
             width: percent("Width", 1.0, 0.0, 2.0),
             mix: percent("Mix", 0.35, 0.0, 1.0),
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
                 .with_unit(" dB"),
+            trails: BoolParam::new("Trails", true),
+            bypass: BoolParam::new("Bypass", false).make_bypass(),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
@@ -252,11 +295,19 @@ impl DelayParams {
         fn changed<P: Param>(param: &P) -> bool {
             param.unmodulated_normalized_value() != param.default_normalized_value()
         }
+        let modulated = self.mod_depth.unmodulated_plain_value() > 0.0;
+        let ducked = self.duck.unmodulated_plain_value() > 0.0;
         [
             ("Wow & flutter", changed(&self.wobble)),
             ("Tape drive", changed(&self.drive)),
+            ("BBD", changed(&self.bbd)),
+            ("Mod", changed(&self.mod_depth)),
+            // The rate and the release only shape the sound while their control is in use.
+            ("Mod rate", modulated && changed(&self.mod_rate)),
             ("Duck", changed(&self.duck)),
+            ("Duck release", ducked && changed(&self.duck_release)),
             ("Width", changed(&self.width)),
+            ("Trails", changed(&self.trails)),
         ]
         .into_iter()
         .filter_map(|(name, changed)| changed.then_some(name))
@@ -273,7 +324,14 @@ impl DelayParams {
     }
 
     pub fn block_settings(&self, tempo: Option<f64>) -> BlockSettings {
-        BlockSettings { mode: self.mode.value().mode(), time_ms: self.times_ms(tempo) }
+        BlockSettings {
+            mode: self.mode.value().mode(),
+            time_ms: self.times_ms(tempo),
+            bbd: self.bbd.value(),
+            duck_release_ms: self.duck_release.value(),
+            bypass: self.bypass.value(),
+            trails: self.trails.value(),
+        }
     }
 
     /// The smoothed settings for the next sample, advancing every smoother by one.
@@ -284,6 +342,8 @@ impl DelayParams {
             high_cut_hz: self.high_cut.smoothed.next(),
             wobble: self.wobble.smoothed.next(),
             drive: self.drive.smoothed.next(),
+            mod_ms: self.mod_depth.smoothed.next(),
+            mod_hz: self.mod_rate.smoothed.next(),
             duck: self.duck.smoothed.next(),
             width: self.width.smoothed.next(),
             mix: self.mix.smoothed.next(),
@@ -534,6 +594,8 @@ mod tests {
                 high_cut_hz: params.high_cut.value(),
                 wobble: params.wobble.value(),
                 drive: params.drive.value(),
+                mod_ms: params.mod_depth.value(),
+                mod_hz: params.mod_rate.value(),
                 duck: params.duck.value(),
                 width: params.width.value(),
                 mix: params.mix.value(),

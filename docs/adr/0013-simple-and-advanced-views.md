@@ -7,7 +7,7 @@ status: accepted (built)
 The window has two views, picked with SIMPLE and ADVANCED at the top, beside the mode buttons:
 
 - **Simple** (the default) shows the mode, the TIME section (Time, the right side's time in Dual, MS or SYNC), the FEEDBACK section (Feedback, Low cut, High cut) and Mix and Output. The sections share the width the hidden ones gave up.
-- **Advanced** adds the TAPE section (Wow, Drive) and Duck and Width in the OUTPUT section.
+- **Advanced** adds the TAPE section (Wow, Drive) and Duck and Width in the OUTPUT section, and since ADRs 0022 and 0023 the BBD switch, the MOD section, the duck's Release and Trails.
 
 The split follows what most uses of a delay touch: how long, how many repeats, how dark, how loud. The low and high cuts stay in the simple view because they're on by default and are the delay's tone control. Tape, ducking and width are character and placement on top of that, and all four do nothing at their defaults.
 

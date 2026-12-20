@@ -189,6 +189,29 @@ jobs:
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           auval -v aufx Dlay Hmlt
 
+      # The AUv3 (ADR 0020): the same CLAP as an app extension inside a host app. It needs
+      # Xcode, which the macOS runner has.
+      - name: Build the AUv3
+        if: needs.version.outputs.build == 'true' && runner.os == 'macOS'
+        run: ./au/build-auv3.sh
+
+      # macOS registers an AUv3 from its host app, so register the app's extension before auval.
+      - name: Validate the AUv3
+        if: needs.version.outputs.build == 'true' && runner.os == 'macOS'
+        run: |
+          app=$(ls -d target/bundled/*" AUv3.app")
+          cp -R "$app" /Applications/
+          installed="/Applications/$(basename "$app")"
+          pluginkit -a "$installed"/Contents/PlugIns/*.appex
+          open -g "$installed" && sleep 5 && osascript -e "quit app \"$installed\"" || true
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          for attempt in 1 2 3; do
+            auval -v aufx Dly3 Hmlt && exit 0
+            echo "auval attempt $attempt failed; waiting for the registration"
+            sleep 10
+          done
+          exit 1
+
       - uses: actions/upload-artifact@v7
         if: needs.version.outputs.build == 'true'
         with:
@@ -218,10 +241,11 @@ jobs:
               */vst3.pkg) folder=/Library/Audio/Plug-Ins/VST3 ;;
               */clap.pkg) folder=/Library/Audio/Plug-Ins/CLAP ;;
               */au.pkg) folder=/Library/Audio/Plug-Ins/Components ;;
+              */auv3.pkg) folder=/Applications ;;
               *) echo "::error::No folder for $component"; exit 1 ;;
             esac
             # ._ entries carry the bundle's extended attributes, not files of their own.
-            bundles=$(pkgutil --payload-files "$component" | grep -E '^\./[^/]+\.(vst3|clap|component)$' | grep -v '^\./\._' || true)
+            bundles=$(pkgutil --payload-files "$component" | grep -E '^\./[^/]+\.(vst3|clap|component|app)$' | grep -v '^\./\._' || true)
             [[ -n $bundles && $(wc -l <<< "$bundles") -eq 1 ]] || { echo "::error::$component should hold one bundle"; exit 1; }
             paths+=("$folder/${bundles#./}")
           done
@@ -273,6 +297,67 @@ jobs:
           name: open-delay-installer-windows
           path: target/installer/*.exe
           if-no-files-found: error
+
+  # Host validators (ADR 0019): clap-validator on the CLAP bundle (Windows and Linux) and pluginval
+  # on the VST3 bundle (Windows). They are not in the ruleset, so a failure shows on the pull
+  # request without blocking a merge. Versions are pinned.
+  validate:
+    name: Validate ${{ matrix.name }}
+    if: needs.version.outputs.build == 'true'
+    needs: [version, build]
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest }
+          - { name: linux, os: ubuntu-22.04 }
+    runs-on: ${{ matrix.os }}
+    env:
+      CLAP_VALIDATOR: clap-validator-0.4.1-127-g152b982
+      PLUGINVAL: v1.0.4
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: open-delay-plugins-${{ matrix.name }}
+          path: target/bundled
+
+      - name: Download clap-validator
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools"
+          if [[ "$RUNNER_OS" == Windows ]]; then asset="$CLAP_VALIDATOR-windows.zip"; else asset="$CLAP_VALIDATOR-ubuntu-22.04.zip"; fi
+          gh release download 0.4.1 --repo free-audio/clap-validator --pattern "$asset" --dir "$RUNNER_TEMP/tools" --clobber ||
+            curl -sSL -o "$RUNNER_TEMP/tools/$asset" "https://github.com/free-audio/clap-validator/releases/download/0.4.1/$asset"
+          # The Windows runner has no unzip, but has 7-Zip.
+          if [[ "$RUNNER_OS" == Windows ]]; then 7z x -y "-o$RUNNER_TEMP/tools/clap-validator" "$RUNNER_TEMP/tools/$asset" >/dev/null; else unzip -q "$RUNNER_TEMP/tools/$asset" -d "$RUNNER_TEMP/tools/clap-validator"; fi
+          # The Linux zip holds a .tar.gz with the binary inside; unpack it too.
+          find "$RUNNER_TEMP/tools/clap-validator" -name '*.tar.gz' -exec tar -xzf {} -C "$RUNNER_TEMP/tools/clap-validator" \;
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Validate the CLAP bundle
+        shell: bash
+        run: |
+          validator=$(find "$RUNNER_TEMP/tools/clap-validator" -type f -name 'clap-validator*' ! -name '*.zip' ! -name '*.tar.gz' | head -n 1)
+          chmod +x "$validator"
+          "$validator" validate target/bundled/OpenDelay.clap
+
+      - name: Download pluginval
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          gh release download "$PLUGINVAL" --repo Tracktion/pluginval --pattern pluginval_Windows.zip --dir "$RUNNER_TEMP/tools" --clobber
+          7z x -y "-o$RUNNER_TEMP/tools/pluginval" "$RUNNER_TEMP/tools/pluginval_Windows.zip" >/dev/null
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Validate the VST3 bundle with pluginval
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          pluginval=$(find "$RUNNER_TEMP/tools/pluginval" -iname 'pluginval.exe' | head -n 1)
+          "$pluginval" --strictness-level 5 target/bundled/OpenDelay.vst3
 
   packages-deb:
     name: Linux package (.deb)
@@ -481,6 +566,8 @@ jobs:
 
       # The installers (.exe and .pkg) are attached as is. Every other download is zipped.
       - name: Gather the downloads
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           mkdir release
           for dir in artifacts/*/; do
@@ -491,6 +578,9 @@ jobs:
               (cd "$dir" && zip -qr "../../release/$name.zip" .)
             fi
           done
+          # The update check (ADR 0018) reads this file from releases/latest/download/latest.json.
+          printf '{"version":"%s","tag":"v%s","url":"https://github.com/%s/releases/tag/v%s","published":"%s"}\n' \
+            "$VERSION" "$VERSION" "$GITHUB_REPOSITORY" "$VERSION" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > release/latest.json
           ls release
 
       - name: Publish the release
